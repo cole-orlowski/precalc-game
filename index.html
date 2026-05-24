@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AP Precalculus: Cosmic Functions</title>
+    <style>
+        body {
+            margin: 0;
+            background-color: #0a0a14;
+            color: #ffffff;
+            font-family: 'Courier New', Courier, monospace;
+            overflow: hidden;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+        #game-container {
+            position: relative;
+            width: 1000px;
+            height: 700px;
+            border: 4px solid #3a3a4a;
+            box-shadow: 0 0 20px rgba(0, 191, 255, 0.3);
+            background-color: #05050a;
+        }
+        /* Setup Screen Overlay */
+        #setup-screen {
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #0a0a14;
+            display: flex;
+            flex-direction: column;
+            padding: 40px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+        h1 { color: #00ff96; margin: 0 0 10px 0; font-size: 36px; }
+        .quota-banner { color: #ffff00; font-size: 22px; font-weight: bold; margin-bottom: 30px; }
+        .setup-layout { display: flex; gap: 40px; }
+        .inputs-side { flex: 1; display: flex; flex-direction: column; gap: 25px; }
+        .info-side { 
+            flex: 1; 
+            border: 2px solid #505060; 
+            padding: 20px; 
+            background-color: #121224;
+            border-radius: 5px;
+        }
+        .input-group { display: flex; flex-direction: column; gap: 8px; }
+        label { color: #00bfff; font-size: 16px; font-weight: bold; }
+        input[type="text"] {
+            background-color: #222235;
+            border: 2px solid #505060;
+            color: white;
+            padding: 12px;
+            font-size: 16px;
+            font-family: monospace;
+            border-radius: 4px;
+        }
+        input[type="text"]:focus { border-color: #00bfff; outline: none; }
+        h3 { color: #9370db; margin-top: 0; }
+        ul { padding-left: 20px; line-height: 1.6; color: #dcdcdc; }
+        .launch-btn {
+            margin-top: auto;
+            background-color: #00ff96;
+            color: black;
+            border: none;
+            padding: 15px;
+            font-size: 20px;
+            font-weight: bold;
+            cursor: pointer;
+            font-family: monospace;
+            border-radius: 4px;
+            transition: 0.2s;
+        }
+        .launch-btn:hover { background-color: #00cc75; transform: scale(1.02); }
+        /* Game UI overlays */
+        #gameCanvas { display: block; }
+        .hud {
+            position: absolute; top: 15px; left: 15px; right: 15px;
+            display: flex; justify-content: space-between;
+            font-size: 18px; color: #fff; pointer-events: none;
+            text-shadow: 2px 2px 4px #000;
+        }
+        .screen-overlay {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.85); display: flex; flex-direction: column;
+            justify-content: center; align-items: center; z-index: 5; visibility: hidden;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-container">
+    <!-- SETUP SCREEN -->
+    <div id="setup-screen">
+        <h1>COSMIC FUNCTIONS: AP PRECALC</h1>
+        <div id="quota-text" class="quota-banner">MISSION QUOTA: Generating mission context...</div>
+        
+        <div class="setup-layout">
+            <div class="inputs-side">
+                <div class="input-group">
+                    <label>W Key (Upward Force) — e.g., 3*x or x^2</label>
+                    <input type="text" id="input-up" value="2.5*x">
+                </div>
+                <div class="input-group">
+                    <label>S Key (Downward Force) — e.g., 1.5^x or 5</label>
+                    <input type="text" id="input-down" value="1.3^x">
+                </div>
+                <div class="input-group">
+                    <label>SPACEBAR (Warp Wave) — e.g., 8*sin(x)</label>
+                    <input type="text" id="input-special" value="6*sin(x)">
+                </div>
+                <button class="launch-btn" onclick="launchMission()">LAUNCH MISSION</button>
+            </div>
+            
+            <div class="info-side">
+                <h3>PRECALCULUS COMMAND CENTER</h3>
+                <p>Your engines run on math functions. Program your move-set using <strong>x</strong> as the changing variable input.</p>
+                <strong>Allowed Syntax Rules:</strong>
+                <ul>
+                    <li>Multiply: Use asterisks (ex: <code>2*x</code>)</li>
+                    <li>Exponents: Use caret or doubles (ex: <code>x^2</code> or <code>2^x</code>)</li>
+                    <li>Trig Functions: <code>sin(x)</code>, <code>cos(x)</code>, <code>tan(x)</code></li>
+                    <li>Logs & Square Roots: <code>log(x)</code>, <code>sqrt(x)</code></li>
+                    <li>Constants: <code>pi</code>, <code>e</code></li>
+                </ul>
+                <p style="color:#ff5555; font-size:13px;">⚠️ Typing invalid algebra math defaults that button's movement power to 0!</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- GAMEPLAY VIEW -->
+    <div class="hud" id="game-hud" style="display:none;">
+        <div id="hud-quota" style="color: #ffff00;">Quota: 0/0</div>
+        <div id="hud-health" style="color: #ff5555;">Hull Integrity: 100%</div>
+    </div>
+    
+    <div id="end-screen" class="screen-overlay">
+        <h2 id="end-title" style="font-size: 40px; margin-bottom: 10px;"></h2>
+        <p id="end-subtitle" style="font-size: 18px; margin-bottom: 30px;"></p>
+        <button class="launch-btn" style="padding: 10px 30px;" onclick="location.reload()">TRY AGAIN</button>
+    </div>
+
+    <canvas id="gameCanvas" width="1000" height="700"></canvas>
+</div>
+
+<script>
+// ==========================================
+// PART 1: GAME CORE, MATH ENGINE, & MATH PARSER
+// ==========================================
+
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+// Game States
+let quota = Math.floor(Math.random() * (50 - 30 + 1)) + 30;
+let resourcesCollected = 0;
+let playerHealth = 100;
+let gameActive = false;
+let ticks = 0; // Acts as our 'x' baseline variable for evaluation
+
+// Text elements setup
+document.getElementById('quota-text').innerText = `MISSION QUOTA: Collect ${quota} resources. Avoid Asteroids!`;
+
+// Custom Precalculus Safe Evaluator Math Parsing Logic
+function parseMathFunction(exprString) {
+    let sanitized = exprString.toLowerCase()
+        .replace(/\s+/g, '') // remove spaces
+        .replace(/\^/g, '**') // change caret to JS exponent
+        .replace(/pi/g, 'Math.PI')
+        .replace(/e/g, 'Math.E')
+        .replace(/sin/g, 'Math.sin')
+        .replace(/cos/g, 'Math.cos')
+        .replace(/tan/g, 'Math.tan')
+        .replace(/log/g, 'Math.log10')
+        .replace(/sqrt/g, 'Math.sqrt');
+
+    // Return an executable scope function tracking 'x'
+    return function(x) {
+        try {
+            // Safe evaluation context container mapping
+            let dynamicEval = new Function('x', `return ${sanitized};`);
+            let res = dynamicEval(x);
+            return isNaN(res) || !isFinite(res) ? 0 : res;
+        } catch (e) {
+            return 0; // Defaults cleanly if math parsing formatting breaks
+        }
+    };
+}
+
+let moveUpFn = null;
+let moveDownFn = null;
+let specialFn = null;
+
+function launchMission() {
+    // Compile text fields directly into functional math equations
+    moveUpFn = parseMathFunction(document.getElementById('input-up').value);
+    moveDownFn = parseMathFunction(document.getElementById('input-down').value);
+    specialFn = parseMathFunction(document.getElementById('input-special').value);
+
+    // Hide Setup Layout UI, Show Game Window View Elements
+    document.getElementById('setup-screen').style.display = 'none';
+    document.getElementById('game-hud').style.display = 'flex';
+    
+    // Begin actual space loop tracking hooks
+    gameActive = true;
+    initGameWorld(); 
+}
+</script>
+<script>
+// ==========================================
+// PART 2: GAME ENGINE, PHYSICS, & GRAPHICS
+// ==========================================
+
+// Track keyboard inputs
+const keys = {};
+window.addEventListener('keydown', e => { keys[e.code] = true; });
+window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+// Entity definitions
+const player = {
+    x: 100,
+    y: 350,
+    radius: 15,
+    speedY: 0,
+    baseSpeed: 4
+};
+
+let asteroids = [];
+let resources = [];
+let stars = [];
+
+// Initialize background stars
+for (let i = 0; i < 60; i++) {
+    stars.push({
+        x: Math.random() * canvas.width,
+        y: Math.random() * canvas.height,
+        size: Math.random() * 2 + 1,
+        speed: Math.random() * 1 + 0.5
+    });
+}
+
+function initGameWorld() {
+    document.getElementById('hud-quota').innerText = `Quota: 0 / ${quota}`;
+    // Start engine loops
+    requestAnimationFrame(gameLoop);
+}
+
+function spawnEntities() {
+    // Spawn Asteroids over time
+    if (Math.random() < 0.04 && asteroids.length < 15) {
+        asteroids.push({
+            x: canvas.width + 50,
+            y: Math.random() * (canvas.height - 60) + 30,
+            radius: Math.random() * 20 + 15,
+            speed: Math.random() * 3 + 2
+        });
+    }
+
+    // Spawn Resource Crystals over time
+    if (Math.random() < 0.03 && resources.length < 8) {
+        resources.push({
+            x: canvas.width + 50,
+            y: Math.random() * (canvas.height - 60) + 30,
+            radius: 10,
+            speed: 2.5,
+            value: Math.floor(Math.random() * 3) + 1 // Worth 1 to 3 resources
+        });
+    }
+}
+
+function updateGame() {
+    ticks += 0.05; // The gradual change variable 'x' for precalc math evaluations
+
+    // Apply Math Functions based on user Key Inputs
+    // We pass our running math ticker (ticks) as 'x' into your custom math functions
+    if (keys['KeyW']) {
+        let force = moveUpFn(ticks);
+        player.y -= Math.abs(force) * 0.5 + player.baseSpeed;
+    }
+    if (keys['KeyS']) {
+        let force = moveDownFn(ticks);
+        player.y += Math.abs(force) * 0.5 + player.baseSpeed;
+    }
+    if (keys['Space']) {
+        // Warp wave moves player in an absolute mathematical wave pattern directly
+        let wave = specialFn(ticks);
+        player.y += wave;
+    }
+
+    // Canvas boundary constraints for the spaceship
+    if (player.y < player.radius) player.y = player.radius;
+    if (player.y > canvas.height - player.radius) player.y = canvas.height - player.radius;
+
+    // Move background stars for depth illusion
+    stars.forEach(s => {
+        s.x -= s.speed;
+        if (s.x < 0) s.x = canvas.width;
+    });
+
+    // Handle Asteroids physics and updates
+    for (let i = asteroids.length - 1; i >= 0; i--) {
+        let ast = asteroids[i];
+        ast.x -= ast.speed;
+
+        // Vector Distance calculation for circular collision checking
+        let dx = player.x - ast.x;
+        let dy = player.y - ast.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < player.radius + ast.radius) {
+            playerHealth -= 15;
+            document.getElementById('hud-health').innerText = `Hull Integrity: ${playerHealth}%`;
+            asteroids.splice(i, 1);
+            
+            if (playerHealth <= 0) endGame(false);
+            continue;
+        }
+
+        if (ast.x < -50) asteroids.splice(i, 1);
+    }
+
+    // Handle Resource Collection physics and updates
+    for (let i = resources.length - 1; i >= 0; i--) {
+        let res = resources[i];
+        res.x -= res.speed;
+
+        let dx = player.x - res.x;
+        let dy = player.y - res.y;
+        let dist = Math.sqrt(dx * dx + dy * dy);
+
+        if (dist < player.radius + res.radius) {
+            resourcesCollected += res.value;
+            document.getElementById('hud-quota').innerText = `Quota: ${resourcesCollected} / ${quota}`;
+            resources.splice(i, 1);
+
+            if (resourcesCollected >= quota) endGame(true);
+            continue;
+        }
+
+        if (res.x < -50) resources.splice(i, 1);
+    }
+}
+// =======================================================
+// NEW HELPER FUNCTION: REAL-TIME PRECALCULUS MINI-GRAPH
+// =======================================================
+function drawMiniGraph() {
+    const gx = 750; // Graph X position on canvas
+    const gy = 500; // Graph Y position on canvas
+    const gw = 220; // Graph width
+    const gh = 160; // Graph height
+
+    // 1. Draw Graph Background Box
+    ctx.fillStyle = "rgba(10, 10, 25, 0.85)";
+    ctx.fillRect(gx, gy, gw, gh);
+    ctx.strokeStyle = "#9370db";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(gx, gy, gw, gh);
+
+    // 2. Draw Center X/Y Grid Axes
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.2)";
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(gx, gy + gh/2); ctx.lineTo(gx + gw, gy + gh/2); // X Axis
+    ctx.moveTo(gx + gw/2, gy); ctx.lineTo(gx + gw/2, gy + gh); // Y Axis
+    ctx.stroke();
+
+    // 3. Helper to plot custom functions onto graph coordinates
+    function plotCurve(mathFn, color, isKeyActive) {
+        if (!mathFn) return;
+        ctx.strokeStyle = color;
+        ctx.lineWidth = isKeyActive ? 3 : 1.5; // Make active function bold!
+        ctx.beginPath();
+
+        for (let i = 0; i < gw; i++) {
+            // Map graph pixels to an x-domain window around current time
+            let sampleX = ticks + (i - gw/2) * 0.1; 
+            let rawY = mathFn(sampleX);
+            
+            // Scale and invert Y to fit standard cartesian coordinates
+            let plotY = (gy + gh/2) - (rawY * 4); 
+
+            // Clamp values inside graph box boundary
+            if (plotY < gy) plotY = gy;
+            if (plotY > gy + gh) plotY = gy + gh;
+
+            if (i === 0) ctx.moveTo(gx + i, plotY);
+            else ctx.lineTo(gx + i, plotY);
+        }
+        ctx.stroke();
+    }
+
+    // 4. Draw all 3 mathematical curves live
+    plotCurve(moveUpFn, "#00bfff", keys['KeyW']);      // Blue Line for W
+    plotCurve(moveDownFn, "#ff5555", keys['KeyS']);    // Red Line for S
+    plotCurve(specialFn, "#9370db", keys['Space']);    // Purple Line for Space
+
+    // 5. Draw Traveling Indicator Dot at current X = center
+    ctx.fillStyle = "#ffff00";
+    ctx.beginPath();
+    let currentYVal = 0;
+    if (keys['KeyW']) currentYVal = moveUpFn(ticks);
+    else if (keys['KeyS']) currentYVal = moveDownFn(ticks);
+    else if (keys['Space']) currentYVal = specialFn(ticks);
+    
+    let dotY = (gy + gh/2) - (currentYVal * 4);
+    if (dotY < gy) dotY = gy;
+    if (dotY > gy + gh) dotY = gy + gh;
+    
+    ctx.arc(gx + gw/2, dotY, 5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 6. Graph Labels text overlay
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "12px monospace";
+    ctx.fillText("LIVE FUNCTION GRAPH", gx + 10, gy + 20);
+    ctx.fillStyle = "#ffff00";
+    ctx.fillText(`f(x) amplitude: ${(currentYVal).toFixed(1)}`, gx + 10, gy + gh - 10);
+}
+
+// ==========================================
+// UPDATED DRAW GAME LOOP
+// ==========================================
+function drawGame() {
+    // Clear screen to void background color
+    ctx.fillStyle = '#05050a';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Draw deep space stars
+    ctx.fillStyle = '#ffffff';
+    stars.forEach(s => {
+        ctx.fillRect(s.x, s.y, s.size, s.size);
+    });
+
+    // Draw Space Ship (Player Sprite)
+    ctx.fillStyle = '#00bfff';
+    ctx.beginPath();
+    ctx.moveTo(player.x + 20, player.y);
+    ctx.lineTo(player.x - 15, player.y - 12);
+    ctx.lineTo(player.x - 8, player.y);
+    ctx.lineTo(player.x - 15, player.y + 12);
+    ctx.closePath();
+    ctx.fill();
+    
+    // Engine glow
+    ctx.fillStyle = keys['Space'] ? '#9370db' : '#ff5555';
+    ctx.fillRect(player.x - 14, player.y - 4, 6, 8);
+
+    // Draw Asteroids (Obstacles)
+    ctx.fillStyle = '#7a6a5a';
+    asteroids.forEach(ast => {
+        ctx.beginPath();
+        ctx.arc(ast.x, ast.y, ast.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#5a4a3a';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(ast.x - 3, ast.y - 3, ast.radius * 0.5, 0, Math.PI);
+        ctx.stroke();
+    });
+
+    // Draw Resource Crystals
+    resources.forEach(res => {
+        ctx.fillStyle = '#00ff96';
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = '#00ff96';
+        ctx.beginPath();
+        ctx.arc(res.x, res.y, res.radius, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+    });
+
+    // --- PASTE THE LIVE CALL HERE AT THE END ---
+    drawMiniGraph();
+}
+
+function endGame(isWin) {
+    gameActive = false;
+    const overlay = document.getElementById('end-screen');
+    const title = document.getElementById('end-title');
+    const sub = document.getElementById('end-subtitle');
+    
+    overlay.style.visibility = 'visible';
+    if (isWin) {
+        title.innerText = "MISSION SUCCESS";
+        title.style.color = "#00ff96";
+        sub.innerText = `You successfully generated enough equation power to gather ${resourcesCollected} crystals!`;
+    } else {
+        title.innerText = "MISSION FAILED";
+        title.style.color = "#ff5555";
+        sub.innerText = `The ship hull crashed into cosmic debris. Total collected: ${resourcesCollected}/${quota}.`;
+    }
+}
+
+function gameLoop() {
+    if (!gameActive) return;
+    spawnEntities();
+    updateGame();
+    drawGame();
+    requestAnimationFrame(gameLoop);
+}
+</script>
+</body>
+</html>
